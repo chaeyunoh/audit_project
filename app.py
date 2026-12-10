@@ -12,14 +12,31 @@ import sys
 
 if __name__ == "__main__":
     # 'python app.py'(VS Code ▶ 실행 등)로 켜면 Streamlit 런타임이 없어 페이지가 동작하지 않는다
-    # → 같은 인터프리터로 'streamlit run app.py'를 대신 실행한다. streamlit run 안에서는 그대로 통과.
-    from streamlit.runtime import exists as _runtime_exists
+    # → 'streamlit run app.py'를 대신 실행한다. streamlit run 안에서는 그대로 통과.
+    # 이때 프로젝트 가상환경(.venv)이 있으면 그 파이썬을 쓴다: VS Code가 시스템 파이썬을 고른 경우
+    # 프로젝트 패키지(python-dotenv 등)가 없어 'No module named ...'로 멈추던 문제를 막는다.
+    from pathlib import Path
+    try:
+        from streamlit.runtime import exists as _runtime_exists
+    except ImportError:          # 이 파이썬에 streamlit 자체가 없음 → 런타임 밖으로 본다
+        def _runtime_exists() -> bool:
+            return False
     if not _runtime_exists():
         import subprocess
-        sys.exit(subprocess.call([sys.executable, "-m", "streamlit", "run", __file__, *sys.argv[1:]]))
+        venv = Path(__file__).resolve().parent / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+        python = str(venv) if venv.exists() else sys.executable
+        try:
+            sys.exit(subprocess.call([python, "-m", "streamlit", "run", __file__, *sys.argv[1:]]))
+        except KeyboardInterrupt:  # Ctrl+C로 끌 때 긴 오류 메시지 대신 조용히 종료
+            sys.exit(0)
 
 import streamlit as st
-from dotenv import load_dotenv
+
+try:
+    from dotenv import load_dotenv
+except ImportError:  # .env 읽기만 못 할 뿐, 환경변수·Streamlit Secrets로 키를 받을 수 있으므로 앱은 계속 뜬다
+    def load_dotenv(*_a, **_k) -> bool:
+        return False
 
 import ui
 

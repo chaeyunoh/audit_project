@@ -1,0 +1,5 @@
+{
+  // 이 프로젝트는 .venv의 파이썬과 패키지로 실행한다 (시스템 파이썬에는 python-dotenv 등이 없다)
+  "python.defaultInterpreterPath": "${workspaceFolder}\\.venv\\Scripts\\python.exe",
+  "python.terminal.activateEnvironment": true
+}
