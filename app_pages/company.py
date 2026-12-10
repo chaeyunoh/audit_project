@@ -29,6 +29,26 @@ from snapshot_view import TYPE_COLOR
 
 # ---------------- 사이드바: 꼭 필요한 설정만 ----------------
 HAS_DART = bool(os.getenv("DART_API_KEY"))
+_NETWORK_FAIL = ("응답이 없습니다", "연결하지 못했습니다")
+
+
+def _on_streamlit_cloud() -> bool:
+    try:
+        return (st.context.url or "").split("/")[2].endswith(".streamlit.app")
+    except Exception:
+        return False
+
+
+def show_dart_error(e: Exception):
+    """DART 오류 표시. 웹 배포판(해외 서버)에서 DART에 닿지 않는 경우는 '잠시 후 다시'가 아니라 원인을 알린다.
+    같은 키·코드가 국내 PC에서는 1초대에 응답하지만 Streamlit Cloud에서는 첫 요청부터 시간 초과가 났다."""
+    if _on_streamlit_cloud() and any(s in str(e) for s in _NETWORK_FAIL):
+        st.error("이 웹 버전은 해외(Streamlit Cloud) 서버에서 실행되는데, OpenDART가 이 서버의 접속에 응답하지 않습니다. "
+                 "다시 시도해도 해결되지 않습니다. 국내 PC에서 로컬로 실행하거나(README의 '로컬 실행'), "
+                 "국내 리전 서버에 배포한 버전을 사용하세요.\n\n원래 오류: " + str(e),
+                 title="웹 버전에서는 DART에 연결할 수 없습니다")
+    else:
+        st.error(str(e))
 with st.sidebar:
     st.header("설정")
     st.markdown(":green-badge[OpenDART 연결됨]" if HAS_DART else ":red-badge[DART_API_KEY 없음]")
@@ -88,7 +108,7 @@ with picker:
                 try:
                     cands = dart_search(q.strip())
                 except collect.CollectError as e:
-                    st.error(str(e))
+                    show_dart_error(e)
                     cands = []
                 if not cands:
                     st.warning(f"'{q}'와(과) 일치하는 상장사를 찾지 못했습니다. 비상장 회사는 검색하지 않습니다.")
@@ -139,7 +159,7 @@ if start:
             del st.session_state[k]
         st.rerun()
     except (collect.CollectError, ValueError) as e:
-        st.error(str(e))
+        show_dart_error(e)
 
 if not report:
     st.stop()
