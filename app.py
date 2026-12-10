@@ -34,9 +34,23 @@ import streamlit as st
 
 try:
     from dotenv import load_dotenv
-except ImportError:  # .env 읽기만 못 할 뿐, 환경변수·Streamlit Secrets로 키를 받을 수 있으므로 앱은 계속 뜬다
-    def load_dotenv(*_a, **_k) -> bool:
-        return False
+except ImportError:
+    # 시스템 파이썬처럼 python-dotenv가 없는 환경에서 'streamlit run app.py'로 직접 실행한 경우:
+    # 라이브러리 없이 같은 폴더의 .env에서 KEY=VALUE 줄만 읽는다 (이미 있는 환경변수는 덮어쓰지 않음)
+    def load_dotenv(*_a, override: bool = False, **_k) -> bool:
+        from pathlib import Path
+        env = Path(__file__).resolve().parent / ".env"
+        if not env.exists():
+            return False
+        for line in env.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            k, v = line.split("=", 1)
+            k, v = k.strip(), v.strip().strip('"').strip("'")
+            if k and (override or k not in os.environ):
+                os.environ[k] = v
+        return True
 
 import ui
 
